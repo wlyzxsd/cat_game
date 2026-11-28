@@ -1,9 +1,19 @@
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #faf5ff;
-  background: #1a1025;
+  font-family: Inter, "Segoe UI", sans-serif;
+  color: #eee8f5;
+  background: #100e20;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --night: #100e20;
+  --panel: #211b35;
+  --panel-light: #302542;
+  --text: #eee8f5;
+  --muted: #aaa0bb;
+  --accent: #c5a5d8;
+  --gold: #e8c78b;
 }
 
 * {
@@ -15,29 +25,92 @@ body,
 #app {
   width: 100%;
   height: 100%;
+  min-height: 100%;
   margin: 0;
+}
+
+html {
+  background: var(--night);
 }
 
 body {
   overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      #302344 0%,
+      #19152a 45%,
+      #100e20 100%
+    );
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
 }
 
 #app {
   display: grid;
   place-items: center;
-  padding: 16px;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 20px;
 }
 
 #game {
-  width: min(100%, 960px);
-  max-height: 100%;
+  position: relative;
+  width: min(100%, 960px, calc((100dvh - 40px) * 1.5));
   aspect-ratio: 3 / 2;
-  background: #2a1b3d;
-  border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 12px 48px rgb(0 0 0 / 35%);
+  border: 1px solid rgb(218 190 235 / 12%);
+  border-radius: 16px;
+  background: #100e20;
+  box-shadow:
+    0 24px 80px rgb(0 0 0 / 38%),
+    0 0 45px rgb(112 76 145 / 10%);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-canvas {
+#game canvas {
   display: block;
+  width: 100% !important;
+  height: 100% !important;
+  touch-action: none;
+}
+
+@media (max-width: 700px) {
+  #app {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  #game {
+    width: min(
+      100%,
+      calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 1.5)
+    );
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+@media (max-height: 500px) {
+  #app {
+    padding: 4px;
+  }
+
+  #game {
+    width: min(100%, calc((100dvh - 8px) * 1.5));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
 }
