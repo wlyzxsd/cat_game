@@ -29,6 +29,7 @@ import { MenuManager } from './systems/MenuManager';
 import { GameOverManager } from './systems/GameOverManager';
 import { PhaseManager } from './systems/PhaseManager';
 import { PauseManager } from './systems/PauseManager';
+import { SoundManager } from './systems/SoundManager';
 
 export class GameScene extends Phaser.Scene {
   private state: ScreenState = 'menu';
@@ -45,6 +46,7 @@ export class GameScene extends Phaser.Scene {
   private gameOverManager!: GameOverManager;
   private phaseManager!: PhaseManager;
   private pauseManager!: PauseManager;
+  private soundManager!: SoundManager;
 
   private score = 0;
   private lives = GAME_CONFIG.startLives;
@@ -118,6 +120,7 @@ export class GameScene extends Phaser.Scene {
     this.rightGranny = undefined;
 
     this.bestScore = this.readBestScore();
+    this.soundManager = new SoundManager(this);
 
     this.location = data?.location ?? 'rooftop';
     this.selectedCat = data?.cat ?? this.selectedCat;
@@ -151,11 +154,13 @@ export class GameScene extends Phaser.Scene {
       this.height,
       this.decorations,
       () => this.backgroundManager.createStars(),
+      this.soundManager,
     );
     this.gameOverManager = new GameOverManager(
       this,
       this.width,
       this.height,
+      this.soundManager,
     );
     this.pauseManager = new PauseManager(
       this,
@@ -171,6 +176,7 @@ export class GameScene extends Phaser.Scene {
           cat: this.selectedCat,
         });
       },
+      this.soundManager,
     );
 
     this.backgroundManager.drawBackground(
@@ -339,6 +345,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (kind === 'fish' || kind === 'goldenFish') {
+      this.soundManager.playCatch();
       const points = kind === 'goldenFish' ? 2 : 1;
       this.score += points;
 
@@ -371,6 +378,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onPhaseChanged(): void {
+    this.soundManager.playPhaseUp();
+
     const names = [
       '',
       'СПОКОЙНАЯ НОЧЬ',
@@ -449,6 +458,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.damageCooldown = 1100;
+    this.soundManager.playLifeLost();
     this.lives--;
 
     this.hudManager.setLives(this.lives);

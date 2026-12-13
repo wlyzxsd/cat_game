@@ -1,6 +1,8 @@
+
 import Phaser from 'phaser';
 import { GAME_CONFIG } from '../gameConfig';
 import type { LocationId, CatId } from '../types/gameTypes';
+import { SoundManager } from './SoundManager';
 
 /**
  * Создаёт главное меню и обрабатывает выбор котика и локации.
@@ -13,6 +15,7 @@ export class MenuManager {
     private readonly height: number,
     private readonly decorations: Phaser.GameObjects.GameObject[],
     private readonly createStars: () => void,
+    private readonly soundManager: SoundManager,
   ) {}
 
   create(
@@ -95,6 +98,7 @@ export class MenuManager {
       }).setOrigin(0.5);
 
       card.on('pointerover', () => {
+        this.soundManager.playHover();
         card.setFillStyle(0x62516b);
         card.setStrokeStyle(2, 0xffdda0);
         name.setColor('#ffffff');
@@ -105,23 +109,38 @@ export class MenuManager {
         name.setColor('#fff0d9');
       });
       card.on('pointerdown', () => {
+        this.soundManager.playClick();
         onSelectLocation(item.id as LocationId);
       });
       this.decorations.push(card, name);
     });
 
+    // Панель движения и кнопка звука на одной горизонтальной линии.
+    const controlsWidth = 470;
+    const soundButtonSize = 42;
+    const controlsGap = 12;
+    const totalWidth = controlsWidth + controlsGap + soundButtonSize;
+    const rowStart = (this.width - totalWidth) / 2;
+    const controlsCenterX = rowStart + controlsWidth / 2;
+    const soundCenterX = rowStart + controlsWidth + controlsGap + soundButtonSize / 2;
+    const rowY = 570;
+
     const controlsPanel = this.scene.add.rectangle(
-      this.width / 2, 570, 500, 42, 0x29283f, 0.82,
+      controlsCenterX, rowY, controlsWidth, 42, 0x29283f, 0.82,
     ).setStrokeStyle(1, 0x7e718f, 0.8);
+
     const controlsText = this.scene.add.text(
-      this.width / 2, 570, 'ДВИЖЕНИЕ:  ←  →', {
+      controlsCenterX, rowY, 'ДВИЖЕНИЕ:  ←  →', {
         fontFamily: 'Georgia, serif',
         fontSize: '17px',
         color: '#e8d8c5',
         letterSpacing: 1,
       },
     ).setOrigin(0.5);
+
     this.decorations.push(controlsPanel, controlsText);
+
+    this.createSoundToggle(soundCenterX, rowY);
 
     this.scene.add.text(24, 610, `Рекорд: ${bestScore}`, {
       fontFamily: 'Georgia, serif',
@@ -130,6 +149,73 @@ export class MenuManager {
       stroke: '#30263f',
       strokeThickness: 1,
     });
+  }
+
+  private createSoundToggle(x: number, y: number): void {
+    const background = this.scene.add.rectangle(
+      x, y, 42, 42, 0x302b49, 0.98,
+    ).setStrokeStyle(1, 0x8c789e);
+
+    const icon = this.scene.add.graphics();
+
+    const drawSpeaker = (enabled: boolean): void => {
+      icon.clear();
+
+      icon.lineStyle(2.2, 0xfff0d9, 1);
+      icon.fillStyle(0xfff0d9, 1);
+
+      // Корпус динамика.
+      icon.beginPath();
+      icon.moveTo(x - 11, y - 5);
+      icon.lineTo(x - 5, y - 5);
+      icon.lineTo(x + 2, y - 11);
+      icon.lineTo(x + 2, y + 11);
+      icon.lineTo(x - 5, y + 5);
+      icon.lineTo(x - 11, y + 5);
+      icon.closePath();
+      icon.fillPath();
+
+      // Звуковые волны или перечёркивание.
+      icon.lineStyle(2, 0xfff0d9, 1);
+
+      if (enabled) {
+        icon.beginPath();
+        icon.arc(x + 1, y, 9, -0.85, 0.85, false);
+        icon.strokePath();
+
+        icon.beginPath();
+        icon.arc(x + 1, y, 15, -0.75, 0.75, false);
+        icon.strokePath();
+      } else {
+        icon.beginPath();
+        icon.moveTo(x - 15, y - 15);
+        icon.lineTo(x + 15, y + 15);
+        icon.strokePath();
+      }
+    };
+
+    drawSpeaker(this.soundManager.isEnabled());
+
+    background.setInteractive({ useHandCursor: true });
+
+    background.on('pointerover', () => {
+      this.soundManager.playHover();
+      background.setFillStyle(0x62516b);
+      background.setStrokeStyle(2, 0xffdda0);
+    });
+
+    background.on('pointerout', () => {
+      background.setFillStyle(0x302b49);
+      background.setStrokeStyle(1, 0x8c789e);
+    });
+
+    background.on('pointerdown', () => {
+      this.soundManager.playClick();
+      const nowEnabled = this.soundManager.toggle();
+      drawSpeaker(nowEnabled);
+    });
+
+    this.decorations.push(background, icon);
   }
 
   private createCatSelector(
@@ -163,10 +249,12 @@ export class MenuManager {
       icon.setInteractive({ useHandCursor: true });
 
       const choose = (): void => {
+        this.soundManager.playClick();
         onSelectCat(option.id);
       };
 
       card.on('pointerover', () => {
+        this.soundManager.playHover();
         card.setFillStyle(0x62516b);
         card.setStrokeStyle(2, 0xffdda0);
       });

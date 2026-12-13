@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import type { ScreenState } from '../types/gameTypes';
+import { SoundManager } from './SoundManager';
 
 /**
  * Управляет кнопкой паузы и экраном паузы.
@@ -14,6 +15,7 @@ export class PauseManager {
     private readonly setState: (state: ScreenState) => void,
     private readonly getSpawnTimer: () => Phaser.Time.TimerEvent | undefined,
     private readonly onReturnToMenu: () => void,
+    private readonly soundManager: SoundManager,
   ) {}
 
   createPauseButton(): void {
@@ -48,6 +50,7 @@ export class PauseManager {
     });
 
     hitTarget.on('pointerover', () => {
+      this.soundManager.playHover();
       inner.setFillStyle(0x62466d);
       outer.setStrokeStyle(2, 0xf2d49a, 1);
       glow.setAlpha(0.28);
@@ -67,6 +70,7 @@ export class PauseManager {
 
   togglePause(): void {
     if (this.getState() === 'playing') {
+      this.soundManager.playClick();
       this.setState('paused');
 
       const spawnTimer = this.getSpawnTimer();
@@ -76,6 +80,7 @@ export class PauseManager {
       this.showPauseOverlay();
 
     } else if (this.getState() === 'paused') {
+      this.soundManager.playClick();
       this.resumeGame();
     }
   }
@@ -162,6 +167,7 @@ export class PauseManager {
     });
 
     background.on('pointerover', () => {
+      this.soundManager.playHover();
       background.setFillStyle(0x493751);
     });
 
@@ -169,7 +175,10 @@ export class PauseManager {
       background.setFillStyle(0x302542);
     });
 
-    background.on('pointerdown', callback);
+    background.on('pointerdown', () => {
+      this.soundManager.playClick();
+      callback();
+    });
 
     return button;
   }

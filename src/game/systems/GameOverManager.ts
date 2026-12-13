@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
+import { SoundManager } from './SoundManager';
 
 export class GameOverManager {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly width: number,
     private readonly height: number,
+    private readonly soundManager: SoundManager,
   ) {}
 
   show(
@@ -75,9 +77,15 @@ export class GameOverManager {
       .setDepth(1200);
 
     background.setInteractive({ useHandCursor: true });
-    background.on('pointerover', () => background.setFillStyle(0x493751));
+    background.on('pointerover', () => {
+      this.soundManager.playHover();
+      background.setFillStyle(0x493751);
+    });
     background.on('pointerout', () => background.setFillStyle(0x302542));
-    background.on('pointerdown', callback);
+    background.on('pointerdown', () => {
+      this.soundManager.playClick();
+      callback();
+    });
 
     return button;
   }
