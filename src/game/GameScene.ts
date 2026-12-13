@@ -1,6 +1,7 @@
-
 import Phaser from 'phaser';
 import { GAME_CONFIG } from './gameConfig';
+import { track } from '../analytics';
+
 import catBlackUrl from '../assets/cats/cat_black.png';
 import catCalicoUrl from '../assets/cats/cat_calico.png';
 import granny1Url from '../assets/enemies/granny_1.png';
@@ -28,7 +29,6 @@ import { MenuManager } from './systems/MenuManager';
 import { GameOverManager } from './systems/GameOverManager';
 import { PhaseManager } from './systems/PhaseManager';
 import { PauseManager } from './systems/PauseManager';
-
 
 export class GameScene extends Phaser.Scene {
   private state: ScreenState = 'menu';
@@ -62,6 +62,11 @@ export class GameScene extends Phaser.Scene {
   private leftGranny?: Phaser.GameObjects.Container;
   private rightGranny?: Phaser.GameObjects.Container;
 
+  // Аналитика текущей попытки
+  private runId = '';
+  private attemptStartedAt = 0;
+  private phase2EventSent = false;
+  private phase3EventSent = false;
 
   private readonly width = GAME_CONFIG.width;
   private readonly height = GAME_CONFIG.height;
@@ -100,6 +105,11 @@ export class GameScene extends Phaser.Scene {
     this.score = 0;
     this.lives = GAME_CONFIG.startLives;
     this.phase = 1;
+
+    this.runId = '';
+    this.attemptStartedAt = 0;
+    this.phase2EventSent = false;
+    this.phase3EventSent = false;
 
     this.damageCooldown = 0;
     this.clearShield();
@@ -162,7 +172,6 @@ export class GameScene extends Phaser.Scene {
         });
       },
     );
-
 
     this.backgroundManager.drawBackground(
       this.state,
@@ -265,8 +274,6 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard.on('keydown-P', () => {
       this.pauseManager.togglePause();
     });
-
-
   }
 
   private createGround(): void {
@@ -299,7 +306,6 @@ export class GameScene extends Phaser.Scene {
       ).setOrigin(0);
     }
   }
-
 
   // --------------------------------------------------
   // ITEMS
@@ -377,6 +383,31 @@ export class GameScene extends Phaser.Scene {
     ];
 
     this.hudManager.setPhase(this.phase);
+
+    // Отправляем события достижения фаз один раз за попытку.
+    const elapsedSec = Math.floor(
+      (Date.now() - this.attemptStartedAt) / 1000,
+    );
+
+    if (this.phase === 2 && !this.phase2EventSent) {
+      this.phase2EventSent = true;
+
+      track('phase_2_reached', {
+        run_id: this.runId,
+        score: this.score,
+        elapsed_sec: elapsedSec,
+      });
+    }
+
+    if (this.phase === 3 && !this.phase3EventSent) {
+      this.phase3EventSent = true;
+
+      track('phase_3_reached', {
+        run_id: this.runId,
+        score: this.score,
+        elapsed_sec: elapsedSec,
+      });
+    }
 
     this.cameras.main.flash(450, 215, 185, 210, false);
     this.showBanner(`ФАЗА ${this.phase}`, names[this.phase]);
@@ -606,13 +637,22 @@ export class GameScene extends Phaser.Scene {
     );
   }
 
-
   // --------------------------------------------------
   // SPAWNING
   // --------------------------------------------------
 
   private startGame(): void {
     this.state = 'playing';
+
+    // Создаём отдельный ID для каждой новой попытки.
+    this.runId = crypto.randomUUID();
+    this.attemptStartedAt = Date.now();
+    this.phase2EventSent = false;
+    this.phase3EventSent = false;
+
+    track('game_start', {
+      run_id: this.runId,
+    });
 
     this.itemManager.startSpawnTimer(this.phaseManager.getSpawnDelay(this.phase));
   }
@@ -624,6 +664,20 @@ export class GameScene extends Phaser.Scene {
   private endGame(): void {
     this.state = 'gameover';
     this.itemManager.stopSpawnTimer();
+
+    const durationSec = Math.floor(
+      (Date.now() - this.attemptStartedAt) / 1000,
+    );
+
+    track('game_over', {
+      run_id: this.runId,
+      score: this.score,
+      phase: this.phase,
+      duration_sec: durationSec,
+      outcome: 'defeat',
+    });
+
+    // Сохраняем рекорд, если текущий результат оказался выше.
     this.bestScore = Math.max(this.bestScore, this.score);
     this.saveBestScore();
     this.itemManager.clear();
@@ -632,6 +686,10 @@ export class GameScene extends Phaser.Scene {
       this.score,
       this.bestScore,
       () => {
+        track('restart', {
+          run_id: this.runId,
+        });
+
         this.scene.restart({
           screen: 'playing',
           location: this.location,
@@ -647,7 +705,6 @@ export class GameScene extends Phaser.Scene {
       },
     );
   }
-
 
   // --------------------------------------------------
   // RECORD
@@ -672,7 +729,7 @@ export class GameScene extends Phaser.Scene {
         String(this.bestScore),
       );
     } catch {
-      
+      // Игра продолжит работать, даже если хранилище недоступно.
     }
   }
 }
