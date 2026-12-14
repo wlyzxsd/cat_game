@@ -273,7 +273,7 @@ export class GameScene extends Phaser.Scene {
 
     this.catManager.createControls();
 
-    this.input.keyboard.on('keydown-ESC', () => {
+    this.input.keyboard.on('keyup-ESC', () => {
       this.pauseManager.togglePause();
     });
 

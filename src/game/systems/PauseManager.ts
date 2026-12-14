@@ -7,6 +7,8 @@ import { SoundManager } from './SoundManager';
  * Состояние игры, таймер и переход в меню остаются под контролем GameScene.
  */
 export class PauseManager {
+  private pauseOverlayObjects: Phaser.GameObjects.GameObject[] = [];
+
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly width: number,
@@ -78,7 +80,6 @@ export class PauseManager {
 
       this.scene.tweens.pauseAll();
       this.showPauseOverlay();
-
     } else if (this.getState() === 'paused') {
       this.soundManager.playClick();
       this.resumeGame();
@@ -86,6 +87,7 @@ export class PauseManager {
   }
 
   private resumeGame(): void {
+    this.clearPauseOverlay();
     this.setState('playing');
 
     const spawnTimer = this.getSpawnTimer();
@@ -94,7 +96,18 @@ export class PauseManager {
     this.scene.tweens.resumeAll();
   }
 
+  private clearPauseOverlay(): void {
+    for (const object of this.pauseOverlayObjects) {
+      if (object.active) object.destroy();
+    }
+
+    this.pauseOverlayObjects = [];
+  }
+
   private showPauseOverlay(): void {
+    // Защита от повторного создания нескольких экранов паузы.
+    if (this.pauseOverlayObjects.length > 0) return;
+
     const overlay = this.scene.add.rectangle(
       this.width / 2,
       this.height / 2,
@@ -124,7 +137,6 @@ export class PauseManager {
         title.destroy();
         resume.destroy();
         menu.destroy();
-
         this.resumeGame();
       },
     );
@@ -133,8 +145,13 @@ export class PauseManager {
       this.width / 2,
       395,
       'В главное меню',
-      () => this.onReturnToMenu(),
+      () => {
+        this.clearPauseOverlay();
+        this.onReturnToMenu();
+      },
     );
+
+    this.pauseOverlayObjects = [overlay, title, resume, menu];
   }
 
   private createMenuButton(
